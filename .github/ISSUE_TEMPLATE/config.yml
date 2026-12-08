@@ -1,0 +1,6 @@
+# Every issue starts from an app's form, so it carries the app's label.
+blank_issues_enabled: false
+contact_links:
+  - name: Email support
+    url: mailto:support@anttila.dev
+    about: For account, payment or private questions.

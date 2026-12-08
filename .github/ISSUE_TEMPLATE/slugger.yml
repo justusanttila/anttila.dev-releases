@@ -1,0 +1,31 @@
+name: Slugger
+description: A problem or a wish for Slugger
+labels: ["slugger"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown in the app's Info or About, with its build number.
+      placeholder: 1.0.0 (build 12)
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Device
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Android
+        - iOS
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what you'd like
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The steps that lead to it, if it's a problem.

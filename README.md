@@ -33,9 +33,15 @@ redeploys. The apps' update checks only install from a signed feed.
 ../anttila.dev --dry-run` runs it locally with a signed-in `gh`.
 `python3 -m unittest discover -s tests` tests the feed logic.
 
-Secrets: `RELEASES_TOKEN` (Actions and Contents read on the app
-repositories, Contents write here and on anttila.dev) and
-`FEED_SIGNING_KEY` (the feed signing key, PEM).
+Secrets (a fine-grained token is read-only or read-write for all its
+repositories alike, so reading and writing take two):
+
+- `APPS_TOKEN`: read-only, Actions and Contents on chapterai, slugger,
+  honyakuai and anttila_relay.
+- `SITE_TOKEN`: Contents read and write on anttila.dev.
+- `FEED_SIGNING_KEY`: the feed signing key (PEM).
+
+This repository's own releases are made with the workflow's token.
 
 ## License
 

@@ -19,8 +19,9 @@ none).
 
 Afterwards the feeds are signed (FEED_SIGNING_KEY, update-feed.json.sig
 beside each feed) and committed to the site in one commit, which the caller
-pushes. Needs the gh command, signed in (GH_TOKEN) with read access to the
-apps' Actions and contents and write access to this repository's releases.
+pushes. Needs the gh command: APPS_TOKEN reads the apps' Actions and
+contents, GITHUB_TOKEN writes this repository's releases (locally, gh's own
+sign-in does both).
 """
 
 import argparse
@@ -53,8 +54,15 @@ def summary(message):
             f.write(message + "\n")
 
 
-def gh(*args, binary=False):
-    result = subprocess.run(["gh", *args], capture_output=True, check=False)
+def gh(*args, binary=False, publish=False):
+    """Runs gh. Reading the apps' builds uses APPS_TOKEN; publishing this
+    repository's releases ([publish]) uses the workflow's own GITHUB_TOKEN.
+    A fine-grained token is read-only or read-write for all its
+    repositories alike, so the two are kept apart. Locally, without them,
+    gh's own sign-in is used."""
+    token = os.environ.get("GITHUB_TOKEN" if publish else "APPS_TOKEN")
+    env = dict(os.environ, GH_TOKEN=token) if token else None
+    result = subprocess.run(["gh", *args], capture_output=True, check=False, env=env)
     if result.returncode != 0:
         raise RuntimeError(
             f"gh {' '.join(args)}: {result.stderr.decode(errors='replace').strip()}"
@@ -185,11 +193,11 @@ def publish(slug, app, run, version, build, notes, files, site, repo):
     with open(notes_file, "w", encoding="utf-8") as f:
         f.write(notes or f"{app['name']} {version}")
     try:
-        gh("release", "view", tag, "--repo", repo)
+        gh("release", "view", tag, "--repo", repo, publish=True)
     except RuntimeError:
         gh("release", "create", tag, "--repo", repo, "--title", title,
-           "--notes-file", notes_file)
-    gh("release", "upload", tag, *files, "--repo", repo, "--clobber")
+           "--notes-file", notes_file, publish=True)
+    gh("release", "upload", tag, *files, "--repo", repo, "--clobber", publish=True)
 
     path = feed_path(site, slug)
     feed = feeds.load(path)
