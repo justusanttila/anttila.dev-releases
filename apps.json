@@ -1,0 +1,91 @@
+{
+  "_comment": "One entry per app the Release workflow publishes. repo/workflow/branch: where its Build runs. prefix: the start of its file names (prefix-version-build-rest). site: the folder under anttila.dev/releases/ for its feed, and its download page. files: what each file is, by the end of its name, as the app's update check and the download page look it up; a file that matches none (such as Slugger's dev APK) isn't released.",
+  "apps": {
+    "chapterai": {
+      "name": "ChapterAI",
+      "repo": "justusanttila/chapterai",
+      "workflow": "build.yml",
+      "branch": "master",
+      "prefix": "ChapterAI",
+      "changelog": "CHANGELOG.md",
+      "download_page": "https://anttila.dev/chapterai/download",
+      "files": [
+        ["-windows-x64-setup.exe", "windows", "x64", "installer"],
+        ["-windows-arm64-setup.exe", "windows", "arm64", "installer"],
+        ["-android-arm64.apk", "android", "arm64-v8a", "apk"],
+        ["-linux-x64.deb", "linux", "x86_64", "deb"],
+        ["-linux-x64.rpm", "linux", "x86_64", "rpm"],
+        ["-linux-x64.pkg.tar.zst", "linux", "x86_64", "pkg.tar.zst"],
+        ["-linux-x64.tar.gz", "linux", "x86_64", "tar.gz"],
+        ["-macos.pkg", "macos", "universal", "pkg"],
+        ["-ios-unsigned.ipa", "ios", "arm64", "ipa"]
+      ]
+    },
+    "firelit": {
+      "name": "Firelit",
+      "repo": "justusanttila/chapterai",
+      "workflow": "build-firelit.yml",
+      "branch": "master",
+      "prefix": "Firelit",
+      "changelog": "apps/firelit/CHANGELOG.md",
+      "download_page": "https://anttila.dev/firelit/download",
+      "files": [
+        ["-windows-x64-setup.exe", "windows", "x64", "installer"],
+        ["-windows-arm64-setup.exe", "windows", "arm64", "installer"],
+        ["-android-arm64.apk", "android", "arm64-v8a", "apk"],
+        ["-linux-x64.deb", "linux", "x86_64", "deb"],
+        ["-linux-x64.rpm", "linux", "x86_64", "rpm"],
+        ["-linux-x64.pkg.tar.zst", "linux", "x86_64", "pkg.tar.zst"],
+        ["-linux-x64.tar.gz", "linux", "x86_64", "tar.gz"],
+        ["-macos.pkg", "macos", "universal", "pkg"],
+        ["-ios-unsigned.ipa", "ios", "arm64", "ipa"]
+      ]
+    },
+    "slugger": {
+      "name": "Slugger",
+      "repo": "justusanttila/slugger",
+      "workflow": "build.yml",
+      "branch": "main",
+      "prefix": "slugger",
+      "changelog": "CHANGELOG.md",
+      "download_page": "https://anttila.dev/slugger/download",
+      "files": [
+        ["-windows-setup.exe", "windows", "x64", "installer"],
+        ["-android.apk", "android", "arm64-v8a", "apk"],
+        ["-linux-x64.deb", "linux", "x86_64", "deb"],
+        ["-linux-x64.tar.gz", "linux", "x86_64", "tar.gz"],
+        ["-macos.pkg", "macos", "universal", "pkg"],
+        ["-ios-unsigned.ipa", "ios", "arm64", "ipa"]
+      ]
+    },
+    "honyakuai": {
+      "name": "HonyakuAI",
+      "repo": "justusanttila/honyakuai",
+      "workflow": "build.yml",
+      "branch": "main",
+      "prefix": "HonyakuAI",
+      "changelog": "CHANGELOG.md",
+      "download_page": "https://anttila.dev/honyakuai/download",
+      "files": [
+        ["-windows-x64-setup.exe", "windows", "x64", "installer"],
+        ["-android-arm64.apk", "android", "arm64-v8a", "apk"],
+        ["-linux-x64.tar.gz", "linux", "x86_64", "tar.gz"]
+      ]
+    },
+    "relay": {
+      "name": "Anttila Relay",
+      "repo": "justusanttila/anttila_relay",
+      "workflow": "build.yml",
+      "branch": "main",
+      "prefix": "anttila-relay",
+      "changelog": "CHANGELOG.md",
+      "download_page": null,
+      "files": [
+        ["-cli-linux-x64.tar.gz", "linux", "x86_64", "cli.tar.gz"],
+        ["-windows-setup.exe", "windows", "x64", "installer"],
+        ["-linux-x64.tar.gz", "linux", "x86_64", "tar.gz"],
+        ["-macos.pkg", "macos", "universal", "pkg"]
+      ]
+    }
+  }
+}

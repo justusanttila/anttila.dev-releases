@@ -1,0 +1,92 @@
+name: Release
+
+# Publishes the Anttila.dev apps' builds, started by hand from the Actions
+# tab. Each app's Build workflow runs in its own repository; this takes the
+# latest finished Build run on the app's default branch (or the run of the
+# build number given), puts its files on a GitHub release here
+# (<app>-v<version>, files named for the version alone), and adds the
+# release to the app's update feed on anttila.dev, signed. The site
+# redeploys on the push, and the download pages and the apps' update checks
+# read those feeds.
+#
+# Left empty, App means every app with something new: an app that has been
+# released before, whose latest build is newer than what's out and whose
+# changelog has a section for its version. An app's first release, or a
+# build without notes, needs its App named (chapterai, firelit, slugger,
+# honyakuai, relay; see apps.json). Dry run only says what would go out.
+#
+# Running it again for the same version replaces the files that run built
+# and keeps the rest, so a platform can be added to a release later.
+#
+# The repository's secrets it reads. A fine-grained token is read-only or
+# read-write for all its repositories alike, so reading and writing take
+# separate tokens; this repository's releases use the workflow's own token.
+#   APPS_TOKEN        fine-grained, read-only: Actions and Contents on the
+#                     app repositories (chapterai, slugger, honyakuai,
+#                     anttila_relay)
+#   SITE_TOKEN        fine-grained: Contents read and write on anttila.dev
+#   FEED_SIGNING_KEY  the Ed25519 private key (PEM) whose public half is in
+#                     anttila_updater's anttilaFeedKeys
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: App (chapterai, firelit, slugger, honyakuai, relay); empty for every app with a new build
+        type: string
+        required: false
+      build:
+        description: Build number to release (with an app); empty for its latest build
+        type: string
+        required: false
+      dry_run:
+        description: Only say what would be released
+        type: boolean
+        default: false
+
+# The releases of this repository are made with the workflow's own token.
+permissions:
+  contents: write
+
+# One release at a time, so two runs don't race on the feeds.
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          repository: justusanttila/anttila.dev
+          token: ${{ secrets.SITE_TOKEN }}
+          path: site
+
+      - name: Release
+        env:
+          APPS_TOKEN: ${{ secrets.APPS_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          FEED_SIGNING_KEY: ${{ secrets.FEED_SIGNING_KEY }}
+          APP: ${{ inputs.app }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          if [ -z "$APPS_TOKEN" ]; then
+            echo "::error::No APPS_TOKEN secret: a read-only token for the apps' Actions and Contents."
+            exit 1
+          fi
+          echo "SITE_BEFORE=$(git -C site rev-parse HEAD)" >> "$GITHUB_ENV"
+          git -C site config user.name "github-actions[bot]"
+          git -C site config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 scripts/release.py --site site --app "$APP" --build "$BUILD" \
+            ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      # Pushed even when one app failed, so the others' releases reach the
+      # site; a failed app made no feed change.
+      - name: Publish the feeds
+        if: ${{ always() && !inputs.dry_run }}
+        run: |
+          cd site
+          if [ -n "$SITE_BEFORE" ] && [ "$(git rev-parse HEAD)" != "$SITE_BEFORE" ]; then
+            git push origin HEAD
+          fi

@@ -1,33 +1,48 @@
-# ChapterAI — Releases
+# Anttila.dev releases
 
-Binary release artifacts for **ChapterAI**, an AI-powered interactive storytelling app.
+The release files of the Anttila.dev apps: **ChapterAI**, **Firelit**,
+**Slugger**, **HonyakuAI** and **Anttila Relay**. Each app's page on
+[anttila.dev](https://anttila.dev) has its download page and install
+instructions; the files are on this repository's
+[Releases](../../releases), tagged `<app>-v<version>` (ChapterAI's releases
+before 1.5.1 are tagged `v<version>`).
 
-**[→ anttila.dev/chapterai](https://anttila.dev/chapterai)**
+Problems and wishes for any of the apps go in [Issues](../../issues).
 
-## What is ChapterAI?
+## How a release is made
 
-ChapterAI lets you write branching narratives in collaboration with AI. You chat with the AI to advance your story, generate multiple response variants to pick your favorite, and organize everything into chapters. Stories are stored locally on your device — no account required to get started.
+Each app's **Build** workflow runs in its own repository, started by hand.
+The **Release** workflow here (Actions → Release → Run workflow) then
+publishes builds:
 
-Key features:
-- **Branching timeline** — fork the story at any point and explore different directions
-- **Glossary** — define characters, locations, and terms; the AI keeps them consistent automatically
-- **Multi-backend AI** — works with OpenAI, Grok, Anthropic, Groq, local KoboldCpp, and more
-- **Import/Export** — save your story as PDF, EPUB, Markdown, or plain text
-- **Google Drive sync** — end-to-end encrypted, zero-knowledge backup across devices
+- **App empty**: every app that has been released before and has a newer
+  build on its default branch, with a section for that version in its
+  changelog.
+- **App named** (`chapterai`, `firelit`, `slugger`, `honyakuai`, `relay`):
+  that app's latest build, or the build number given. An app's first
+  release is made this way.
+- **Dry run**: only says what would go out.
 
-## Download
+For each app it uploads the build's files here, adds the release to the
+app's update feed on anttila.dev (`public/releases/<app>/update-feed.json`),
+signs the feed (`update-feed.json.sig`) and pushes the site, which
+redeploys. The apps' update checks only install from a signed feed.
 
-Visit the [download page](https://anttila.dev/chapterai/download) for the latest release and installation instructions, or grab an artifact directly from the [Releases](../../releases) tab.
+`apps.json` says where each app's builds come from and what its files are.
+`scripts/release.py` does the work; `python3 scripts/release.py --site
+../anttila.dev --dry-run` runs it locally with a signed-in `gh`.
+`python3 -m unittest discover -s tests` tests the feed logic.
 
-| Platform | File |
-|---|---|
-| Windows x64 | `ChapterAI-*-windows-x64-setup.exe` |
-| Windows ARM64 | `ChapterAI-*-windows-arm64-setup.exe` |
-| Android | `ChapterAI-*-android-arm64.apk` |
-| Linux (Debian/Ubuntu) | `ChapterAI-*-linux-x86_64.deb` |
-| Linux (Fedora/RHEL) | `ChapterAI-*-linux-x86_64.rpm` |
-| Linux (Arch) | `ChapterAI-*-linux-x86_64.pkg.tar.zst` |
+Secrets (a fine-grained token is read-only or read-write for all its
+repositories alike, so reading and writing take two):
+
+- `APPS_TOKEN`: read-only, Actions and Contents on chapterai, slugger,
+  honyakuai and anttila_relay.
+- `SITE_TOKEN`: Contents read and write on anttila.dev.
+- `FEED_SIGNING_KEY`: the feed signing key (PEM).
+
+This repository's own releases are made with the workflow's token.
 
 ## License
 
-The software in this repository is proprietary. See [LICENSE](LICENSE) for full terms. Source code is not distributed here.
+See [LICENSE](LICENSE).
