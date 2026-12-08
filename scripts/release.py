@@ -246,7 +246,7 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument(
         "--repo",
-        default=os.environ.get("GITHUB_REPOSITORY", "justusanttila/chapterai-releases"),
+        default=os.environ.get("GITHUB_REPOSITORY", "justusanttila/anttila.dev-releases"),
         help="where the GitHub releases go",
     )
     args = parser.parse_args()
