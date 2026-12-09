@@ -1,5 +1,5 @@
 {
-  "_comment": "One entry per app the Release workflow publishes. repo/workflow/branch: where its Build runs. prefix: the start of its file names (prefix-version-build-rest). site: the folder under anttila.dev/releases/ for its feed, and its download page. files: what each file is, by the end of its name, as the app's update check and the download page look it up; a file that matches none (such as Slugger's dev APK) isn't released.",
+  "_comment": "One entry per app the Release workflow publishes. repo/workflow/branch: where its Build runs. prefix: the start of its file names (prefix-version-build-rest). site: the folder under anttila.dev/releases/ for its feed, and its download page. files: what each file is, by the end of its name, as the app's update check and the download page look it up; a file that matches none (such as Slugger's dev APK) isn't released. docs: the folder of the app's user guide (Markdown, one section a file), copied to the site's src/content/docs/<site>/ with each release.",
   "apps": {
     "chapterai": {
       "name": "ChapterAI",
@@ -8,6 +8,7 @@
       "branch": "master",
       "prefix": "ChapterAI",
       "changelog": "CHANGELOG.md",
+      "docs": "docs/guide",
       "download_page": "https://anttila.dev/chapterai/download",
       "files": [
         ["-windows-x64-setup.exe", "windows", "x64", "installer"],
@@ -28,6 +29,7 @@
       "branch": "master",
       "prefix": "Firelit",
       "changelog": "apps/firelit/CHANGELOG.md",
+      "docs": "apps/firelit/docs/guide",
       "download_page": "https://anttila.dev/firelit/download",
       "files": [
         ["-windows-x64-setup.exe", "windows", "x64", "installer"],
@@ -48,6 +50,7 @@
       "branch": "main",
       "prefix": "slugger",
       "changelog": "CHANGELOG.md",
+      "docs": "docs/guide",
       "download_page": "https://anttila.dev/slugger/download",
       "files": [
         ["-windows-setup.exe", "windows", "x64", "installer"],
@@ -65,6 +68,7 @@
       "branch": "main",
       "prefix": "HonyakuAI",
       "changelog": "CHANGELOG.md",
+      "docs": "docs/guide",
       "download_page": "https://anttila.dev/honyakuai/download",
       "files": [
         ["-windows-x64-setup.exe", "windows", "x64", "installer"],
