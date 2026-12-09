@@ -7,6 +7,7 @@ update feed on anttila.dev gets the release.
     scripts/release.py --site ../anttila.dev --app slugger   # one app
     scripts/release.py --site ../anttila.dev --app chapterai --build 42
     scripts/release.py --site ../anttila.dev --dry-run       # say, change nothing
+    scripts/release.py --site ../anttila.dev --app slugger --docs-only
 
 For each app it takes the latest finished Build run on the app's default
 branch (or the run that made --build). Without --app, an app is released
@@ -16,6 +17,11 @@ the version. So an app's first release, and a test build of a version
 nobody has written notes for yet, are never published by accident. With
 --app, the build goes out anyway (with a plain note when the changelog has
 none).
+
+Each release also copies the app's user guide (its "docs" folder in
+apps.json, at the commit the build was made from) to the site, so the guide
+matches the version that is out. --docs-only copies the guides alone, from
+the head of each app's default branch, for a fix between releases.
 
 Afterwards the feeds are signed (FEED_SIGNING_KEY, update-feed.json.sig
 beside each feed) and committed to the site in one commit, which the caller
@@ -159,6 +165,41 @@ def changelog(app, sha):
         return ""
 
 
+def docs_path(site, slug):
+    return os.path.join(site, "src", "content", "docs", slug)
+
+
+def copy_docs(app, slug, ref, site):
+    """Replaces the site's guide for [slug] with the app's "docs" folder at
+    [ref]. False when the app keeps no guide there (yet), so the site's own
+    stays as it is."""
+    folder = app.get("docs")
+    if not folder:
+        return False
+    try:
+        listed = gh_json(f"repos/{app['repo']}/contents/{folder}?ref={ref}")
+    except RuntimeError:
+        return False
+    pages = [e for e in listed or [] if e["type"] == "file" and e["name"].endswith(".md")]
+    if not pages:
+        return False
+    target = docs_path(site, slug)
+    os.makedirs(target, exist_ok=True)
+    for old in os.listdir(target):
+        if old.endswith(".md"):
+            os.remove(os.path.join(target, old))
+    for page in pages:
+        text = gh(
+            "api",
+            f"repos/{app['repo']}/contents/{folder}/{page['name']}?ref={ref}",
+            "-H",
+            "Accept: application/vnd.github.raw",
+        )
+        with open(os.path.join(target, page["name"]), "w", encoding="utf-8") as f:
+            f.write(text)
+    return True
+
+
 def download(app, artifacts, version, workdir):
     """Downloads [artifacts] and returns the release files, named for the
     version alone: ChapterAI-1.5.1-42-android-arm64.apk becomes
@@ -245,6 +286,11 @@ def main():
     parser.add_argument("--build", default="", help="with --app: the build number to release")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument(
+        "--docs-only",
+        action="store_true",
+        help="copy the user guides from each app's default branch, release nothing",
+    )
+    parser.add_argument(
         "--repo",
         default=os.environ.get("GITHUB_REPOSITORY", "justusanttila/anttila.dev-releases"),
         help="where the GitHub releases go",
@@ -262,7 +308,10 @@ def main():
         sys.exit(f"{args.build!r} is not a build number.")
     chosen = [app_arg] if app_arg else list(apps)
 
-    released, failed = [], []
+    if args.docs_only:
+        return docs_only(apps, chosen, args)
+
+    released, failed, guides = [], [], []
     for slug in chosen:
         app = apps[slug]
         log(f"{app['name']}:")
@@ -305,6 +354,8 @@ def main():
                 if not files:
                     raise RuntimeError(f"{where} had no {app['name']} files left")
                 publish(slug, app, run, version, build, notes, files, args.site, args.repo)
+            if copy_docs(app, slug, run["head_sha"], args.site):
+                guides.append(slug)
             summary(
                 f"- {app['name']}: released {version} build {build} from {where}: "
                 + ", ".join(os.path.basename(f) for f in files)
@@ -325,6 +376,11 @@ def main():
                 if os.path.exists(path + ".sig"):
                     os.remove(path + ".sig")
         subprocess.run(["git", "-C", args.site, "add", "-A", "public/releases"], check=True)
+        for slug in guides:
+            subprocess.run(
+                ["git", "-C", args.site, "add", "-A", os.path.relpath(docs_path(args.site, slug), args.site)],
+                check=True,
+            )
         names = ", ".join(apps[s]["name"] for s in released)
         subprocess.run(
             ["git", "-C", args.site, "commit", "-q", "-m", f"release: update feeds for {names}"],
@@ -332,6 +388,46 @@ def main():
         )
     if failed:
         sys.exit(1)
+
+
+def docs_only(apps, chosen, args):
+    """Copies each chosen app's guide from the head of its default branch
+    and commits the change to the site, releasing nothing."""
+    copied = []
+    for slug in chosen:
+        app = apps[slug]
+        if not app.get("docs"):
+            continue
+        try:
+            head = gh_json(f"repos/{app['repo']}/commits/{app['branch']}")["sha"]
+            if args.dry_run:
+                summary(f"- {app['name']}: would copy its guide from {head[:8]}")
+                continue
+            if copy_docs(app, slug, head, args.site):
+                copied.append(slug)
+                summary(f"- {app['name']}: guide copied from {head[:8]}")
+            else:
+                summary(f"- {app['name']}: no guide in {app['docs']} yet")
+        except Exception as e:  # noqa: BLE001
+            summary(f"- {app['name']}: failed: {e}")
+    if not copied:
+        return
+    for slug in copied:
+        subprocess.run(
+            ["git", "-C", args.site, "add", "-A", os.path.relpath(docs_path(args.site, slug), args.site)],
+            check=True,
+        )
+    status = subprocess.run(
+        ["git", "-C", args.site, "diff", "--cached", "--quiet"], check=False
+    )
+    if status.returncode == 0:
+        summary("- The guides on the site were already up to date.")
+        return
+    names = ", ".join(apps[s]["name"] for s in copied)
+    subprocess.run(
+        ["git", "-C", args.site, "commit", "-q", "-m", f"docs: user guides of {names}"],
+        check=True,
+    )
 
 
 if __name__ == "__main__":

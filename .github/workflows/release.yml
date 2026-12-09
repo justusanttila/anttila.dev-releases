@@ -18,6 +18,11 @@ name: Release
 # Running it again for the same version replaces the files that run built
 # and keeps the rest, so a platform can be added to a release later.
 #
+# Each release also copies the app's user guide (its docs folder in
+# apps.json, at the released commit) to the site. Guides only copies the
+# guides from the head of each app's default branch, for a fix between
+# releases, and releases nothing.
+#
 # The repository's secrets it reads. A fine-grained token is read-only or
 # read-write for all its repositories alike, so reading and writing take
 # separate tokens; this repository's releases use the workflow's own token.
@@ -40,6 +45,10 @@ on:
         required: false
       dry_run:
         description: Only say what would be released
+        type: boolean
+        default: false
+      docs_only:
+        description: Guides only (copy the user guides from the default branch, release nothing)
         type: boolean
         default: false
 
@@ -79,7 +88,8 @@ jobs:
           git -C site config user.name "github-actions[bot]"
           git -C site config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           python3 scripts/release.py --site site --app "$APP" --build "$BUILD" \
-            ${{ inputs.dry_run && '--dry-run' || '' }}
+            ${{ inputs.dry_run && '--dry-run' || '' }} \
+            ${{ inputs.docs_only && '--docs-only' || '' }}
 
       # Pushed even when one app failed, so the others' releases reach the
       # site; a failed app made no feed change.
