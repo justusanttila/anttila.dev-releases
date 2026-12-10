@@ -9,11 +9,10 @@ name: Release
 # redeploys on the push, and the download pages and the apps' update checks
 # read those feeds.
 #
-# Left empty, App means every app with something new: an app that has been
-# released before, whose latest build is newer than what's out and whose
+# "All apps with a new build" (or no app ticked) releases every app with
+# something new: an app that has been released before, whose latest build is newer than what's out and whose
 # changelog has a section for its version. An app's first release, or a
-# build without notes, needs its App named (chapterai, firelit, slugger,
-# honyakuai, relay; see apps.json). Dry run only says what would go out.
+# build without notes, needs its own switch ticked (see apps.json). Dry run only says what would go out.
 #
 # Running it again for the same version replaces the files that run built
 # and keeps the rest, so a platform can be added to a release later.
@@ -35,12 +34,32 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
-      app:
-        description: App (chapterai, firelit, slugger, honyakuai, relay); empty for every app with a new build
-        type: string
-        required: false
+      all:
+        description: All apps with a new build
+        type: boolean
+        default: false
+      chapterai:
+        description: ChapterAI
+        type: boolean
+        default: false
+      firelit:
+        description: Firelit
+        type: boolean
+        default: false
+      slugger:
+        description: Slugger
+        type: boolean
+        default: false
+      honyakuai:
+        description: HonyakuAI
+        type: boolean
+        default: false
+      relay:
+        description: Anttila Relay
+        type: boolean
+        default: false
       build:
-        description: Build number to release (with an app); empty for its latest build
+        description: Build number to release (with one app ticked); empty for its latest build
         type: string
         required: false
       dry_run:
@@ -77,13 +96,21 @@ jobs:
           APPS_TOKEN: ${{ secrets.APPS_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
           FEED_SIGNING_KEY: ${{ secrets.FEED_SIGNING_KEY }}
-          APP: ${{ inputs.app }}
+          ALL: ${{ inputs.all }}
+          TICKED: >-
+            ${{ inputs.chapterai && 'chapterai' || '' }}
+            ${{ inputs.firelit && 'firelit' || '' }}
+            ${{ inputs.slugger && 'slugger' || '' }}
+            ${{ inputs.honyakuai && 'honyakuai' || '' }}
+            ${{ inputs.relay && 'relay' || '' }}
           BUILD: ${{ inputs.build }}
         run: |
           if [ -z "$APPS_TOKEN" ]; then
             echo "::error::No APPS_TOKEN secret: a read-only token for the apps' Actions and Contents."
             exit 1
           fi
+          # The ticked apps; none, or All, is every app with a new build.
+          APP=$([ "$ALL" = true ] || echo $TICKED | tr ' ' ',')
           echo "SITE_BEFORE=$(git -C site rev-parse HEAD)" >> "$GITHUB_ENV"
           git -C site config user.name "github-actions[bot]"
           git -C site config user.email "41898282+github-actions[bot]@users.noreply.github.com"

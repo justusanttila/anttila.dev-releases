@@ -282,7 +282,9 @@ def sign(path, key_pem):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--site", required=True, help="the anttila.dev checkout")
-    parser.add_argument("--app", default="", help="one app (apps.json key); empty for all")
+    parser.add_argument(
+        "--app", default="", help="apps (apps.json keys, comma separated); empty for all"
+    )
     parser.add_argument("--build", default="", help="with --app: the build number to release")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument(
@@ -298,15 +300,17 @@ def main():
     args = parser.parse_args()
 
     apps = load_apps()
-    app_arg = args.app.strip().lower()
+    named = [a for a in re.split(r"[\s,]+", args.app.strip().lower()) if a]
+    app_arg = ",".join(named)
     build_arg = re.sub(r"[\s#]", "", args.build)
-    if app_arg and app_arg not in apps:
-        sys.exit(f"No app {args.app!r}. Apps: {', '.join(apps)}")
-    if build_arg and not app_arg:
-        sys.exit("A build number needs an app.")
+    for name in named:
+        if name not in apps:
+            sys.exit(f"No app {name!r}. Apps: {', '.join(apps)}")
+    if build_arg and len(named) != 1:
+        sys.exit("A build number needs exactly one app.")
     if build_arg and not build_arg.isdigit():
         sys.exit(f"{args.build!r} is not a build number.")
-    chosen = [app_arg] if app_arg else list(apps)
+    chosen = named or list(apps)
 
     if args.docs_only:
         return docs_only(apps, chosen, args)
