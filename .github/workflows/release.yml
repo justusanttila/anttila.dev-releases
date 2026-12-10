@@ -9,11 +9,11 @@ name: Release
 # redeploys on the push, and the download pages and the apps' update checks
 # read those feeds.
 #
-# Left empty, App means every app with something new: an app that has been
+# App "all" means every app with something new: an app that has been
 # released before, whose latest build is newer than what's out and whose
 # changelog has a section for its version. An app's first release, or a
-# build without notes, needs its App named (chapterai, firelit, slugger,
-# honyakuai, relay; see apps.json). Dry run only says what would go out.
+# build without notes, needs its app picked in the App menu (see
+# apps.json). Dry run only says what would go out.
 #
 # Running it again for the same version replaces the files that run built
 # and keeps the rest, so a platform can be added to a release later.
@@ -36,11 +36,18 @@ on:
   workflow_dispatch:
     inputs:
       app:
-        description: App (chapterai, firelit, slugger, honyakuai, relay); empty for every app with a new build
-        type: string
-        required: false
+        description: App ("all" for every app with a new build)
+        type: choice
+        default: all
+        options:
+          - all
+          - chapterai
+          - firelit
+          - slugger
+          - honyakuai
+          - relay
       build:
-        description: Build number to release (with an app); empty for its latest build
+        description: Build number to release (with one app picked); empty for its latest build
         type: string
         required: false
       dry_run:
@@ -77,7 +84,7 @@ jobs:
           APPS_TOKEN: ${{ secrets.APPS_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
           FEED_SIGNING_KEY: ${{ secrets.FEED_SIGNING_KEY }}
-          APP: ${{ inputs.app }}
+          APP: ${{ inputs.app != 'all' && inputs.app || '' }}
           BUILD: ${{ inputs.build }}
         run: |
           if [ -z "$APPS_TOKEN" ]; then

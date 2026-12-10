@@ -15,10 +15,10 @@ Each app's **Build** workflow runs in its own repository, started by hand.
 The **Release** workflow here (Actions → Release → Run workflow) then
 publishes builds:
 
-- **App empty**: every app that has been released before and has a newer
+- **App "all"** (the default in the App menu): every app that has been released before and has a newer
   build on its default branch, with a section for that version in its
   changelog.
-- **App named** (`chapterai`, `firelit`, `slugger`, `honyakuai`, `relay`):
+- **One app picked** (`chapterai`, `firelit`, `slugger`, `honyakuai`, `relay`):
   that app's latest build, or the build number given. An app's first
   release is made this way.
 - **Dry run**: only says what would go out.
