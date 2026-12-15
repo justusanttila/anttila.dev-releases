@@ -14,6 +14,12 @@ name: Release
 # changelog has a section for its version. An app's first release, or a
 # build without notes, needs its own switch ticked (see apps.json). Dry run only says what would go out.
 #
+# Beta releases a build made with the app's beta features (Slugger's Build
+# workflow's Beta features box; its files are named ...-<build>-beta-...):
+# a prerelease tagged <app>-v<version>-beta.<build>, added to the app's
+# update-feed-beta.json, which only beta builds read. Without it, beta
+# builds are passed over, so they never reach the public feed.
+#
 # Running it again for the same version replaces the files that run built
 # and keeps the rest, so a platform can be added to a release later.
 #
@@ -62,6 +68,10 @@ on:
         description: Build number to release (with one app ticked); empty for its latest build
         type: string
         required: false
+      beta:
+        description: Beta builds (each ticked app's latest beta build, to its beta feed)
+        type: boolean
+        default: false
       dry_run:
         description: Only say what would be released
         type: boolean
@@ -115,6 +125,7 @@ jobs:
           git -C site config user.name "github-actions[bot]"
           git -C site config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           python3 scripts/release.py --site site --app "$APP" --build "$BUILD" \
+            ${{ inputs.beta && '--beta' || '' }} \
             ${{ inputs.dry_run && '--dry-run' || '' }} \
             ${{ inputs.docs_only && '--docs-only' || '' }}
 
