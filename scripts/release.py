@@ -90,9 +90,27 @@ def file_pattern(prefix):
     return re.compile(r"^" + re.escape(prefix) + r"-([^-]+)-([0-9]+)-(.+)$")
 
 
-def find_run(app, build):
+def is_beta(name, prefix):
+    """Whether Build file or artifact [name] is of a beta build: one made
+    with the app's beta features, named prefix-version-build-beta-rest."""
+    m = file_pattern(prefix).match(name)
+    return bool(m) and m.group(3).startswith("beta-")
+
+
+def run_artifacts(repo, run):
+    return [
+        a
+        for a in gh_json(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100")[
+            "artifacts"
+        ]
+        if not a["expired"]
+    ]
+
+
+def find_run(app, build, beta=False):
     """The Build run to release: the one whose files carry [build], or the
-    latest finished one on the default branch. Returns (run, artifacts)."""
+    latest finished one on the default branch that is a beta build when
+    [beta] is set and not one otherwise. Returns (run, artifacts)."""
     repo = app["repo"]
     pattern = file_pattern(app["prefix"])
     if build:
@@ -110,41 +128,48 @@ def find_run(app, build):
                 "(they expire after 14 days)"
             )
         run = gh_json(f"repos/{repo}/actions/runs/{ids.pop()}")
+        artifacts = run_artifacts(repo, run)
     else:
         runs = gh_json(
             f"repos/{repo}/actions/workflows/{app['workflow']}/runs"
-            f"?branch={app['branch']}&status=completed&per_page=1"
+            f"?branch={app['branch']}&status=completed&per_page=20"
         )["workflow_runs"]
         if not runs:
             raise RuntimeError(f"no finished Build run on {app['branch']}")
-        run = runs[0]
+        # A beta build and a build without the beta features are released
+        # to different feeds, so the latest run of the other kind is passed
+        # over.
+        for run in runs:
+            artifacts = run_artifacts(repo, run)
+            if any(
+                pattern.match(a["name"]) and is_beta(a["name"], app["prefix"]) == beta
+                for a in artifacts
+            ):
+                break
+        else:
+            kind = "beta build" if beta else "Build run"
+            raise RuntimeError(f"no finished {kind} among the last {len(runs)} on {app['branch']}")
     if run["head_branch"] != app["branch"]:
         raise RuntimeError(
             f"Build run #{run['run_number']} was built from {run['head_branch']}; "
             f"releases come from {app['branch']}"
         )
-    artifacts = [
-        a
-        for a in gh_json(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100")[
-            "artifacts"
-        ]
-        if not a["expired"]
-    ]
     return run, artifacts
 
 
-def plan(app, run, artifacts):
+def plan(app, run, artifacts, beta=False):
     """The version and build of [run]'s files, and its artifacts that hold
-    them. A run's files all share one version and build. Which of the files
-    the app releases is decided by name once they are downloaded: an
-    artifact can hold several (Linux's packages), or none the app releases
-    (Slugger's dev APK)."""
+    them: its beta files when [beta] is set, its others otherwise. A run's
+    files all share one version and build. Which of the files the app
+    releases is decided by name once they are downloaded: an artifact can
+    hold several (Linux's packages), or none the app releases (Slugger's
+    dev APK)."""
     pattern = file_pattern(app["prefix"])
     version = build = None
     wanted = []
     for a in artifacts:
         m = pattern.match(a["name"])
-        if not m:
+        if not m or is_beta(a["name"], app["prefix"]) != beta:
             continue
         if version and (m.group(1), m.group(2)) != (version, build):
             raise RuntimeError(f"{a['name']} is not of build {version}-{build}")
@@ -227,9 +252,11 @@ def download(app, artifacts, version, workdir):
     return sorted(files)
 
 
-def publish(slug, app, run, version, build, notes, files, site, repo):
-    tag = f"{slug}-v{version}"
-    title = f"{app['name']} v{version}"
+def publish(slug, app, run, version, build, notes, files, site, repo, beta=False):
+    # A beta build is a prerelease of its own, tagged with its build number
+    # too, since several beta builds of one version go out.
+    tag = f"{slug}-v{version}-beta.{build}" if beta else f"{slug}-v{version}"
+    title = f"{app['name']} v{version} beta (build {build})" if beta else f"{app['name']} v{version}"
     notes_file = os.path.join(os.path.dirname(files[0]), "..", "notes.md")
     with open(notes_file, "w", encoding="utf-8") as f:
         f.write(notes or f"{app['name']} {version}")
@@ -237,10 +264,10 @@ def publish(slug, app, run, version, build, notes, files, site, repo):
         gh("release", "view", tag, "--repo", repo, publish=True)
     except RuntimeError:
         gh("release", "create", tag, "--repo", repo, "--title", title,
-           "--notes-file", notes_file, publish=True)
+           "--notes-file", notes_file, *(["--prerelease"] if beta else []), publish=True)
     gh("release", "upload", tag, *files, "--repo", repo, "--clobber", publish=True)
 
-    path = feed_path(site, slug)
+    path = feed_path(site, slug, beta)
     feed = feeds.load(path)
     base = f"https://github.com/{repo}/releases/download/{tag}"
     feeds.add_release(
@@ -255,8 +282,12 @@ def publish(slug, app, run, version, build, notes, files, site, repo):
     feeds.save(path, feed)
 
 
-def feed_path(site, slug):
-    return os.path.join(site, "public", "releases", slug, "update-feed.json")
+def feed_path(site, slug, beta=False):
+    """The app's update feed on the site; beta builds read a feed of their
+    own, so an update never swaps one for a build without its beta
+    features."""
+    name = "update-feed-beta.json" if beta else "update-feed.json"
+    return os.path.join(site, "public", "releases", slug, name)
 
 
 def sign(path, key_pem):
@@ -287,6 +318,11 @@ def main():
     )
     parser.add_argument("--build", default="", help="with --app: the build number to release")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--beta",
+        action="store_true",
+        help="release each app's latest beta build to its beta feed instead",
+    )
     parser.add_argument(
         "--docs-only",
         action="store_true",
@@ -320,16 +356,20 @@ def main():
         app = apps[slug]
         log(f"{app['name']}:")
         try:
-            run, artifacts = find_run(app, build_arg)
-            version, build, wanted = plan(app, run, artifacts)
+            run, artifacts = find_run(app, build_arg, args.beta)
+            version, build, wanted = plan(app, run, artifacts, args.beta)
             where = f"Build run #{run['run_number']} ({run['conclusion']})"
             if not version or not wanted:
                 summary(f"- {app['name']}: nothing to release in {where}; its files may have expired.")
                 continue
-            path = feed_path(args.site, slug)
+            path = feed_path(args.site, slug, args.beta)
             feed = feeds.load(path)
             notes = feeds.release_notes(changelog(app, run["head_sha"]), version)
-            if not app_arg and not os.path.exists(path):
+            if args.beta:
+                # Beta builds go out without notes of their own, to the
+                # people testing them.
+                notes = notes or f"Beta build {build} of {app['name']} {version}."
+            if not app_arg and not args.beta and not os.path.exists(path):
                 summary(
                     f"- {app['name']}: not released yet. Its first release is "
                     f"made on its own (app: {slug}); {version} build {build} is ready."
@@ -357,8 +397,8 @@ def main():
                 files = download(app, wanted, version, work)
                 if not files:
                     raise RuntimeError(f"{where} had no {app['name']} files left")
-                publish(slug, app, run, version, build, notes, files, args.site, args.repo)
-            if copy_docs(app, slug, run["head_sha"], args.site):
+                publish(slug, app, run, version, build, notes, files, args.site, args.repo, args.beta)
+            if not args.beta and copy_docs(app, slug, run["head_sha"], args.site):
                 guides.append(slug)
             summary(
                 f"- {app['name']}: released {version} build {build} from {where}: "
@@ -372,7 +412,7 @@ def main():
     if released:
         key = os.environ.get("FEED_SIGNING_KEY", "")
         for slug in released:
-            path = feed_path(args.site, slug)
+            path = feed_path(args.site, slug, args.beta)
             if key:
                 sign(path, key)
             else:

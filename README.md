@@ -21,6 +21,12 @@ publishes builds:
 - **Apps ticked** (a switch per app): each one's latest build, or with one
   app ticked, the build number given. An app's first release is made this
   way.
+- **Beta builds**: each ticked app's latest build made with its beta
+  features (Slugger's Build has a Beta features box; the files are named
+  `...-<build>-beta-...`), as a prerelease tagged
+  `<app>-v<version>-beta.<build>` and added to the app's
+  `update-feed-beta.json`, which only beta builds read. Without this box
+  beta builds are passed over, so they never reach the public feed.
 - **Dry run**: only says what would go out.
 
 For each app it uploads the build's files here, adds the release to the
