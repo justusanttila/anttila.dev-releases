@@ -22,7 +22,8 @@ publishes builds:
   app ticked, the build number given. An app's first release is made this
   way.
 - **Beta builds**: each ticked app's latest build made with its beta
-  features (Slugger's Build has a Beta features box; the files are named
+  features (the Beta features box of ChapterAI's, Firelit's, Slugger's and
+  HonyakuAI's Build; the files are named
   `...-<build>-beta-...`), as a prerelease tagged
   `<app>-v<version>-beta.<build>` and added to the app's
   `update-feed-beta.json`, which only beta builds read. Without this box
