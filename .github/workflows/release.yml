@@ -14,8 +14,9 @@ name: Release
 # changelog has a section for its version. An app's first release, or a
 # build without notes, needs its own switch ticked (see apps.json). Dry run only says what would go out.
 #
-# Beta releases a build made with the app's beta features (Slugger's Build
-# workflow's Beta features box; its files are named ...-<build>-beta-...):
+# Beta releases a build made with the app's beta features (the Beta
+# features box of the app's Build workflow, which ChapterAI, Firelit,
+# Slugger and HonyakuAI have; its files are named ...-<build>-beta-...):
 # a prerelease tagged <app>-v<version>-beta.<build>, added to the app's
 # update-feed-beta.json, which only beta builds read. Without it, beta
 # builds are passed over, so they never reach the public feed.

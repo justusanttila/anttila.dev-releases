@@ -73,7 +73,9 @@
       "files": [
         ["-windows-x64-setup.exe", "windows", "x64", "installer"],
         ["-android-arm64.apk", "android", "arm64-v8a", "apk"],
-        ["-linux-x64.tar.gz", "linux", "x86_64", "tar.gz"]
+        ["-linux-x64.tar.gz", "linux", "x86_64", "tar.gz"],
+        ["-macos.pkg", "macos", "universal", "pkg"],
+        ["-ios-unsigned.ipa", "ios", "arm64", "ipa"]
       ]
     },
     "relay": {
