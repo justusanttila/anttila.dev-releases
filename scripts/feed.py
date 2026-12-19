@@ -37,9 +37,17 @@ def release_notes(changelog, version):
     return "\n".join(lines).strip()
 
 
+# The builds made for a store, which the store hands out and updates. They
+# are never released here: the Mac App Store's package ends in -macos.pkg
+# like the installer, and can't be installed by hand.
+STORE_BUILDS = ("-app-store-", "-play.", "-ms-store")
+
+
 def classify(name, kinds):
     """The (platform, arch, type) of a release file, by the end of its name,
     or None when it is no kind the app releases."""
+    if any(mark in name for mark in STORE_BUILDS):
+        return None
     for suffix, platform, arch, kind in kinds:
         if name.endswith(suffix):
             return platform, arch, kind
