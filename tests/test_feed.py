@@ -79,6 +79,15 @@ class AddRelease(unittest.TestCase):
 class Files(unittest.TestCase):
     def test_classify_and_artifact(self):
         self.assertIsNone(feed.classify("slugger-1.0-android-dev.apk", KINDS))
+        macos = KINDS + [["-macos.pkg", "macos", "universal", "pkg"]]
+        self.assertEqual(feed.classify("App-1.0.0-3-macos.pkg", macos)[0], "macos")
+        for store in (
+            "App-1.0.0-3-app-store-macos.pkg",
+            "App-1.0.0-3-app-store-ios.ipa",
+            "App-1.0.0-3-play.aab",
+            "App-1.0.0-3-ms-store-x64.msix",
+        ):
+            self.assertIsNone(feed.classify(store, macos), store)
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "App-1.0.0-android-arm64.apk")
             with open(path, "wb") as f:
