@@ -32,6 +32,7 @@ sign-in does both).
 
 import argparse
 import base64
+import io
 import json
 import os
 import re
@@ -161,9 +162,9 @@ def plan(app, run, artifacts, beta=False):
     """The version and build of [run]'s files, and its artifacts that hold
     them: its beta files when [beta] is set, its others otherwise. A run's
     files all share one version and build. Which of the files the app
-    releases is decided by name once they are downloaded: an artifact can
-    hold several (Linux's packages), or none the app releases (Slugger's
-    dev APK)."""
+    releases is decided by name when they are downloaded: an artifact is
+    one file, or a zip that can hold several (Linux's packages in older
+    builds), and may be none the app releases (Slugger's dev APK)."""
     pattern = file_pattern(app["prefix"])
     version = build = None
     wanted = []
@@ -233,22 +234,34 @@ def download(app, artifacts, version, workdir):
     out = os.path.join(workdir, "release")
     os.makedirs(out, exist_ok=True)
     files = []
+
+    def keep(name, src):
+        rest = pattern.match(name).group(3)
+        target = os.path.join(out, f"{app['prefix']}-{version}-{rest}")
+        with open(target, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+        files.append(target)
+
+    def released(name):
+        return pattern.match(name) and feeds.classify(name, app["files"]) is not None
+
     for a in artifacts:
+        # A file uploaded as it is carries its own name, ending and all; a
+        # zip's name has no ending. The name decides, since an APK or an IPA
+        # is a zip inside too.
+        direct = "." in pattern.match(a["name"]).group(3)
+        if direct and not released(a["name"]):
+            continue
         data = gh("api", f"repos/{app['repo']}/actions/artifacts/{a['id']}/zip", binary=True)
-        zpath = os.path.join(workdir, f"{a['id']}.zip")
-        with open(zpath, "wb") as f:
-            f.write(data)
-        with zipfile.ZipFile(zpath) as z:
+        if direct:
+            keep(a["name"], io.BytesIO(data))
+            continue
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
             for member in z.namelist():
                 name = os.path.basename(member)
-                m = pattern.match(name)
-                if not name or not m or feeds.classify(name, app["files"]) is None:
-                    continue
-                target = os.path.join(out, f"{app['prefix']}-{version}-{m.group(3)}")
-                with z.open(member) as src, open(target, "wb") as dst:
-                    shutil.copyfileobj(src, dst)
-                files.append(target)
-        os.remove(zpath)
+                if released(name):
+                    with z.open(member) as src:
+                        keep(name, src)
     return sorted(files)
 
 
